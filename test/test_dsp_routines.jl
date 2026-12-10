@@ -35,6 +35,25 @@ end
     @test trigs_rev.n == [1]
     @test trigs.intersect[1] < trigs_rev.intersect[1]
 
+    # t10 backward from t50 ignores a noise spike above 10 % before the rise (ramp from sample 3001 to 3125)
+    spiked = ArrayOfRDWaveforms([RDWaveform(first(wvfs_rise).time, copy(first(wvfs_rise).signal))])
+    spiked[1].signal[1001:1010] .= 3000.0
+    wvfs_bl = ArrayOfRDWaveforms([RDWaveform(w.time, w.signal .- 1000.0) for w in spiked])
+    t10_fwd = get_threshold(wvfs_bl, [1000.0]; mintot=32u"ns")[1]
+    t50_bl = get_threshold(wvfs_bl, [5000.0]; mintot=32u"ns")
+    t10_bwd = get_threshold_reversed(wvfs_bl, [1000.0], t50_bl; mintot=32u"ns")[1]
+    @test t10_fwd < 17u"µs"
+    @test 48u"µs" < t10_bwd < t50_bl[1]
+    @test get_threshold_reversed(wvfs_bl, [1000.0], [0.0u"µs"]; mintot=32u"ns") == [0.0u"µs"]
+    @test get_threshold_reversed(wvfs_bl, [1000.0], [0.02u"µs"]; mintot=32u"ns") == [0.0u"µs"]
+
+    # a rise to full height within one sample: t10 lies in the same sample interval as t50
+    t = (0:2047) .* 16.0u"ns"
+    step1 = [i > 1000 ? 100.0 : 0.0 for i in eachindex(t)]
+    wvfs_step = ArrayOfRDWaveforms([RDWaveform(t, step1)])
+    t50_step = get_threshold(wvfs_step, [50.0]; mintot=32u"ns")
+    @test t50_step[1] - 16u"ns" < get_threshold_reversed(wvfs_step, [10.0], t50_step; mintot=32u"ns")[1] < t50_step[1]
+
     flat = ArrayOfRDWaveforms([RDWaveform((0:127) .* 16.0u"ns", fill(1.0, 128))])
     qdrift = get_qdrift(wvfs_rise, [45.0u"µs"], 1.0u"µs":0.1u"µs":2.0u"µs")
     @test length(qdrift) == 1

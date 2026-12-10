@@ -56,6 +56,32 @@ end
 export get_threshold
 
 """
+    get_threshold_reversed(wvfs::ArrayOfRDWaveforms, threshold::Union{Array{T}, T}, t_start::Array{<:Unitful.Time}; mintot::Unitful.Time=1000.0u"ns") where T<:Real
+
+Time of the last rise of each waveform in `wvfs` above `threshold` before `t_start`.
+
+The waveform is searched backward, starting at the first sample at or after `t_start`, for the first position at which it stays below `threshold` for at least `mintot`; the time is interpolated linearly. Searching backward from a later timepoint (e.g. `t50`) ignores baseline noise that crosses a low threshold before the rise.
+
+# Returns
+- vector of times with unit µs, one entry per waveform. The entry is zero if `t_start` is less than two samples after the start of the waveform (e.g. zero) or the threshold is not crossed.
+"""
+function get_threshold_reversed(wvfs::ArrayOfRDWaveforms, threshold::Union{Array{T}, T}, t_start::Array{<:Unitful.Time{<:Real}}; mintot::Unitful.Time=1000.0u"ns") where T<:Real
+    flt_intersect = Intersect(mintot = mintot)
+    map(wvfs, threshold isa Array ? threshold : fill(threshold, length(wvfs)), t_start) do wf, thres, t
+        t_first = first(wf.time)
+        # at least two samples before t_start
+        t_first + step(wf.time) < t || return zero(uconvert(u"µs", t))
+        # keep the first sample at or after t_start, which lies above the threshold, so a rise within the last sample is found
+        t_end = min(uconvert(unit(t_first), t) + step(wf.time), last(wf.time))
+        # on the reversed, inverted waveform the last rise above the threshold is the first crossing of -threshold
+        wf_rev = multiply_waveform(reverse_waveform(TruncateFilter(t_first..t_end)(wf)), -1)
+        res = flt_intersect(wf_rev, -thres)
+        uconvert(u"µs", res.multiplicity > 0 ? first(wf_rev.time) + last(wf_rev.time) - res.x : zero(t))
+    end
+end
+export get_threshold_reversed
+
+"""
     get_a(wvfs::ArrayOfRDWaveforms, current_window::ClosedInterval{<:Unitful.Time{<:Real}})
 
 Maximum of the current waveforms `wvfs` in `current_window`, quadratically interpolated around the maximum sample

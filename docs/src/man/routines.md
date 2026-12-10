@@ -72,6 +72,8 @@ t_frac = get_threshold(wvfs_pz, [25.0, 50.0, 75.0])
 
 Both functions interpolate linearly between samples.
 
+[`get_threshold_reversed`](@ref)`(wvfs, threshold, t_start; mintot)` searches backward from `t_start` for the last rise above `threshold`; the chains use it for `t10`, starting at `t50`.
+
 ## Current Pulse Maximum
 
 The maximum of the current pulse, A, is the numerator of the A/E parameter.

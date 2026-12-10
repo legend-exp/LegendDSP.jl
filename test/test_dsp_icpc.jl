@@ -75,7 +75,7 @@ end
         cols = columnnames(result)
         for col in [:blmean, :blsigma, :blslope, :bloffset,
                     :tailmean, :tailsigma, :tailslope, :tailoffset,
-                    :t0, :t50, :t90, :drift_time, :t_amax,
+                    :t0, :t10, :t50, :t90, :drift_time, :t_amax,
                     :e_10410, :e_313, :e_101010, :e_trap, :e_cusp, :e_zac,
                     :qdrift, :lq80_250025, :lq90_250025, :lqamax_250025, :lq80_101010, :lqamax_051015,
                     :a_sg, :a_raw, :a_mwa, :t_a_sg, :t_a_mwa, :a_sg_60, :a_sg_100, :a_mwa_48, :a_mwa_288, :a_mwa_576,

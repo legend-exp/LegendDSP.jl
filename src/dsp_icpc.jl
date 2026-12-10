@@ -9,7 +9,7 @@ The baseline is subtracted, the waveforms are pole-zero corrected with the decay
 
 # Arguments
 - `data`: table with the input columns below; encoded columns are decoded with `decode_data`
-- `config`: [`DSPConfig`](@ref). `config.kwargs_pars` needs the entries `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `intrace_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`.
+- `config`: [`DSPConfig`](@ref). `config.kwargs_pars` needs the entries `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `intrace_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`. Optional: `t50_mintot` (default `tx_mintot`).
 - `τ`: decay time of the preamplifier signal, used for the pole-zero correction
 - `pars_filter`: optimized filter parameters as a `PropDict`: `trap`, `cusp` and `zac` with the entries `rt` and `ft`, and `sg` and `mwa` with the entry `wl`. Missing entries are taken from `config.default_flt_param`.
 
@@ -29,7 +29,8 @@ Baseline and tail:
 
 Timing, from the pole-zero-corrected waveform, in µs:
 - `t0`: start of the charge rise, from [`get_t0`](@ref)
-- `t10`, `t50`, `t80`, `t90`, `t99`: first times at which the waveform reaches 10%, 50%, 80%, 90% and 99% of `e_101010`, from [`get_threshold`](@ref)
+- `t50`, `t80`, `t90`, `t99`: first times at which the waveform reaches 50%, 80%, 90% and 99% of `e_101010`, from [`get_threshold`](@ref); `t50` with the minimum time over threshold `t50_mintot`
+- `t10`: last time before `t50` at which the waveform rises above 10% of `e_101010`, from [`get_threshold_reversed`](@ref)
 - `t50_current`: time at which the Savitzky-Golay derivative reaches half of its maximum
 - `drift_time`: `t90 - t0`, in ns
 
@@ -146,8 +147,8 @@ function dsp_icpc(data::Q, config::DSPConfig, τ::Quantity{T}, pars_filter::Prop
     e_101010  = maximum.((uflt_101010.(wvfs)).signal)
 
     # get threshold points in rise
-    t10 = get_threshold(wvfs, e_101010 .* 0.1; mintot=config.kwargs_pars.tx_mintot)
-    t50 = get_threshold(wvfs, e_101010 .* 0.5; mintot=config.kwargs_pars.tx_mintot)
+    t50 = get_threshold(wvfs, e_101010 .* 0.5; mintot=get(config.kwargs_pars, :t50_mintot, config.kwargs_pars.tx_mintot))
+    t10 = get_threshold_reversed(wvfs, e_101010 .* 0.1, t50; mintot=config.kwargs_pars.tx_mintot)
     t80 = get_threshold(wvfs, e_101010 .* 0.8; mintot=config.kwargs_pars.tx_mintot)
     t90 = get_threshold(wvfs, e_101010 .* 0.9; mintot=config.kwargs_pars.tx_mintot)
     t99 = get_threshold(wvfs, e_101010 .* 0.99; mintot=config.kwargs_pars.tx_mintot)
@@ -258,7 +259,7 @@ Each event has a presummed waveform, in which `presum_rate` consecutive samples 
 
 # Arguments
 - `data`: table with the input columns below; encoded columns are decoded with `decode_data`. `presum_rate` has to be the same for all events.
-- `config`: [`DSPConfig`](@ref). `config.kwargs_pars` needs the entries `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`.
+- `config`: [`DSPConfig`](@ref). `config.kwargs_pars` needs the entries `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`. Optional: `t50_mintot` (default `tx_mintot`).
 - `τ`: decay time of the preamplifier signal, used for the pole-zero correction
 - `pars_filter`: optimized filter parameters as a `PropDict`, as for [`dsp_icpc`](@ref)
 
@@ -288,7 +289,8 @@ Extrema:
 
 Timing, in µs, from the pole-zero-corrected waveforms:
 - `t0`: start of the charge rise of the windowed waveform, from [`get_t0`](@ref)
-- `t10`, `t50`, `t80`, `t90`, `t99`: first times at which the windowed waveform reaches 10%, 50%, 80%, 90% and 99% of `e_101010 / presum_rate`
+- `t50`, `t80`, `t90`, `t99`: first times at which the windowed waveform reaches 50%, 80%, 90% and 99% of `e_101010 / presum_rate`; `t50` with the minimum time over threshold `t50_mintot`
+- `t10`: last time before `t50` at which the windowed waveform rises above 10% of `e_101010 / presum_rate`, from [`get_threshold_reversed`](@ref)
 - `t50_pre`: first time at which the presummed waveform reaches 50% of `e_101010`
 - `drift_time`: `t90 - t0`, in ns
 - `t50_current`: time at which the Savitzky-Golay derivative of the presummed waveform reaches half of its maximum. The filter window length is `sg.wl * presum_rate / 2`.
@@ -410,8 +412,8 @@ function dsp_icpc_compressed(data::Q, config::DSPConfig, τ::Quantity{T}, pars_f
 
     # get threshold points in rise
     wvf_amp_wdw = e_101010_stats.max ./ presum_rate_value
-    t10 = get_threshold(wvfs_wdw, wvf_amp_wdw .* 0.1; mintot=config.kwargs_pars.tx_mintot)
-    t50 = get_threshold(wvfs_wdw, wvf_amp_wdw .* 0.5; mintot=config.kwargs_pars.tx_mintot)
+    t50 = get_threshold(wvfs_wdw, wvf_amp_wdw .* 0.5; mintot=get(config.kwargs_pars, :t50_mintot, config.kwargs_pars.tx_mintot))
+    t10 = get_threshold_reversed(wvfs_wdw, wvf_amp_wdw .* 0.1, t50; mintot=config.kwargs_pars.tx_mintot)
     t50_pre = get_threshold(wvfs_pre, e_101010_stats.max .* 0.5; mintot=config.kwargs_pars.tx_mintot)
     t80 = get_threshold(wvfs_wdw, wvf_amp_wdw .* 0.8; mintot=config.kwargs_pars.tx_mintot)
     t90 = get_threshold(wvfs_wdw, wvf_amp_wdw .* 0.9; mintot=config.kwargs_pars.tx_mintot)

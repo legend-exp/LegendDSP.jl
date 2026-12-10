@@ -27,7 +27,7 @@ All time-valued fields are `Unitful` quantities. Create an instance from DSP met
 - `a_mwa_passes`: number of alternating passes of the moving-window-average current filter, see [`MovingWindowMultiFilter`](@ref)
 - `a_sg_windows`: fixed window lengths of the Savitzky-Golay current filter; each gives a column `a_sg_<ns>`
 - `default_flt_param`: `PropDict` with the default filter parameters: `rt` and `ft` for `trap`, `cusp` and `zac`, and the window length for `sg` and `mwa`
-- `kwargs_pars`: `PropDict` with further parameters: `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `intrace_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`
+- `kwargs_pars`: `PropDict` with further parameters: `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `intrace_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`; optional `t50_mintot`
 - `auxpz1_window`, `auxpz2_window`: time windows of the auxiliary pole-zero statistics `auxpz1_*` and `auxpz2_*` of [`dsp_icpc_compressed`](@ref)
 
 # Examples
