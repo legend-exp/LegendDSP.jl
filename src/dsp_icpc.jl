@@ -259,7 +259,7 @@ Each event has a presummed waveform, in which `presum_rate` consecutive samples 
 
 # Arguments
 - `data`: table with the input columns below; encoded columns are decoded with `decode_data`. `presum_rate` has to be the same for all events.
-- `config`: [`DSPConfig`](@ref). `config.kwargs_pars` needs the entries `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`. Optional: `t50_mintot` (default `tx_mintot`).
+- `config`: [`DSPConfig`](@ref). `config.kwargs_pars` needs the entries `fc_bit_depth`, `t0_flt_pars`, `t0_mintot`, `tx_mintot`, `int_interpolation_order`, `int_interpolation_length`, `sig_interpolation_order` and `sig_interpolation_length`. Optional: `t50_mintot` (default `tx_mintot`), `second_pulse_rise` (1 µs), `second_pulse_gap` (3 µs) and `second_pulse_level_window` (3 µs).
 - `τ`: decay time of the preamplifier signal, used for the pole-zero correction
 - `pars_filter`: optimized filter parameters as a `PropDict`, as for [`dsp_icpc`](@ref)
 
@@ -315,6 +315,7 @@ Charge drift, from the windowed waveform:
 
 Quality:
 - `qc_label`: label from `f_evaluate_qc`, evaluated on the baseline-subtracted presummed waveform before the pole-zero correction
+- `second_pulse_height`, `second_pulse_dt`: largest second pulse of the pole-zero-corrected presummed waveform after `TrapezoidalChargeFilter(second_pulse_rise, 0)`, from [`get_second_pulse`](@ref) with `gap = second_pulse_gap` and `level_window = second_pulse_level_window`
 - `trigger_position`, `trigger_multiplicity`: time and number of in-trace triggers, from [`get_triggers`](@ref) on the presummed waveform filtered with `TrapezoidalChargeFilter(2u"µs", 1u"µs")`, with the threshold `config.inTraceCut_std_threshold` in standard deviations of its baseline and a minimum time over threshold of 2 µs
 """
 function dsp_icpc_compressed(data::Q, config::DSPConfig, τ::Quantity{T}, pars_filter::PropDict; f_evaluate_qc::Union{Function, Missing}=missing) where {Q <: Table, T<:Real}
@@ -420,6 +421,10 @@ function dsp_icpc_compressed(data::Q, config::DSPConfig, τ::Quantity{T}, pars_f
     t99 = get_threshold(wvfs_wdw, wvf_amp_wdw .* 0.99; mintot=config.kwargs_pars.tx_mintot)
     
     drift_time = uconvert.(u"ns", t90 - t0)
+
+    # largest second pulse anywhere in the trace for pile-up detection
+    second_pulse_rise = get(config.kwargs_pars, :second_pulse_rise, 1.0u"µs")
+    second_pulse = get_second_pulse(TrapezoidalChargeFilter(second_pulse_rise, zero(second_pulse_rise)).(wvfs_pre); gap=get(config.kwargs_pars, :second_pulse_gap, 3.0u"µs"), level_window=get(config.kwargs_pars, :second_pulse_level_window, 3.0u"µs"))
 
     # get t_amax with quadratic interpolation around the maximum current sample
     wvfs_deriv = DerivativeFilter(1).(wvfs_wdw)
@@ -532,6 +537,7 @@ function dsp_icpc_compressed(data::Q, config::DSPConfig, τ::Quantity{T}, pars_f
         a_sg = a_sg, a_raw = a_raw, a_mwa = a_mwa, a_sg_fixed..., a_mwa_fixed...,
         # trigger
         trigger_position = triggers.intersect, trigger_multiplicity = triggers.n,
+        second_pulse_height = second_pulse.height, second_pulse_dt = second_pulse.dt,
         # inverse parameters
         e_10410_inv = e_10410_max_inv, e_313_inv = e_313_max_inv,
         t0_inv = t0_inv,

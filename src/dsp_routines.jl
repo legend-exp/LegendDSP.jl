@@ -181,3 +181,32 @@ function get_triggers(wvfs::ArrayOfRDWaveforms, sigma_threshold::Real, bl_window
     (intersect = inTrace_pileUp.x, n = inTrace_pileUp.multiplicity)
 end
 export get_triggers
+
+"""
+    get_second_pulse(wvfs_flt::ArrayOfRDWaveforms; gap::Unitful.Time=3.0u"µs", level_window::Unitful.Time=3.0u"µs", sigma_threshold::Real=2.5)
+
+Height and time of the largest second pulse in each filtered waveform in `wvfs_flt`, for pile-up detection.
+
+`wvfs_flt` holds current-like waveforms: each pulse a positive peak on a baseline near zero, e.g. the pole-zero-corrected waveform after `TrapezoidalChargeFilter(1u"µs", 0u"µs")`, a triangle that turns a fast step into a narrow peak of its height. The main pulse is the maximum of the filtered waveform. Every local maximum above `sigma_threshold * σ` and more than `gap` away from it is a candidate, with σ from [`thresholdstats_mad`](@ref). Its height is measured from the median of the filtered waveform within `± level_window`, so that slowly collected charge, which lifts the current over many µs, does not count as a pulse. The filtered waveform does not need to fall below a threshold between two pulses, and a candidate may lie before or after the main pulse.
+
+# Returns
+- named tuple of vectors `(height, dt)`: height of the largest candidate in the units of the waveform (after the triangle filter about the height of its charge step, smaller if the charge is collected slowly or the candidate is close to `gap`); its time relative to the main pulse (µs), negative if it comes first. Both are zero if there is no candidate.
+"""
+function get_second_pulse(wvfs_flt::ArrayOfRDWaveforms; gap::Unitful.Time=3.0u"µs", level_window::Unitful.Time=3.0u"µs", sigma_threshold::Real=2.5)
+    res = map(wvfs_flt) do wf
+        y = wf.signal
+        n_gap = ustrip(NoUnits, gap / step(wf.time))
+        n_level = round(Int, ustrip(NoUnits, level_window / step(wf.time)))
+        thr = sigma_threshold * thresholdstats_mad(wf)
+        i_main = argmax(y)
+        height, i_second = zero(float(eltype(y))), i_main
+        for i in firstindex(y)+1:lastindex(y)-1
+            abs(i - i_main) > n_gap && y[i] > thr && y[i-1] <= y[i] > y[i+1] || continue
+            h = y[i] - median(view(y, max(firstindex(y), i - n_level):min(lastindex(y), i + n_level)))
+            h > height && ((height, i_second) = (h, i))
+        end
+        (height = height, dt = uconvert(u"µs", wf.time[i_second] - wf.time[i_main]))
+    end
+    (height = res.height, dt = res.dt)
+end
+export get_second_pulse

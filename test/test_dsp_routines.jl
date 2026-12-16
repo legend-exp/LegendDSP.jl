@@ -47,9 +47,17 @@ end
     @test get_threshold_reversed(wvfs_bl, [1000.0], [0.0u"µs"]; mintot=32u"ns") == [0.0u"µs"]
     @test get_threshold_reversed(wvfs_bl, [1000.0], [0.02u"µs"]; mintot=32u"ns") == [0.0u"µs"]
 
-    # a rise to full height within one sample: t10 lies in the same sample interval as t50
+    # second pulse, two steps 6 µs apart: the larger step is the main pulse, a linear rise after it is not a second pulse
     t = (0:2047) .* 16.0u"ns"
     step1 = [i > 1000 ? 100.0 : 0.0 for i in eachindex(t)]
+    step2 = step1 .+ [i > 1375 ? 50.0 : 0.0 for i in eachindex(t)]
+    slow = step1 .+ [clamp(0.1 * (i - 1000), 0.0, 60.0) for i in eachindex(t)]
+    sp = get_second_pulse(TrapezoidalChargeFilter(1u"µs", 0u"µs").(ArrayOfRDWaveforms([RDWaveform(t, step2), RDWaveform(t, reverse(150.0 .- step2)), RDWaveform(t, slow)])))
+    @test isapprox(sp.height[1:2], [50.0, 50.0]; rtol=1e-3)
+    @test isapprox(sp.dt[1:2], [6.0, -6.0]u"µs"; atol=0.05u"µs")
+    @test sp.height[3] < 1.0
+
+    # a rise to full height within one sample: t10 lies in the same sample interval as t50
     wvfs_step = ArrayOfRDWaveforms([RDWaveform(t, step1)])
     t50_step = get_threshold(wvfs_step, [50.0]; mintot=32u"ns")
     @test t50_step[1] - 16u"ns" < get_threshold_reversed(wvfs_step, [10.0], t50_step; mintot=32u"ns")[1] < t50_step[1]

@@ -74,6 +74,8 @@ Both functions interpolate linearly between samples.
 
 [`get_threshold_reversed`](@ref)`(wvfs, threshold, t_start; mintot)` searches backward from `t_start` for the last rise above `threshold`; the chains use it for `t10`, starting at `t50`.
 
+[`get_second_pulse`](@ref)`(wvfs_flt; gap, level_window, sigma_threshold)` searches already filtered, current-like waveforms (in `dsp_icpc_compressed` the PZ-corrected presummed waveform after a triangle filter `TrapezoidalChargeFilter(second_pulse_rise, 0)`) and returns the height of the largest peak more than `gap` away from the main pulse, before or after it, and its time relative to the main pulse. The height is measured from the local median of the filtered waveform, so that slowly collected charge does not count as a pulse.
+
 ## Current Pulse Maximum
 
 The maximum of the current pulse, A, is the numerator of the A/E parameter.
